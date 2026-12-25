@@ -1,0 +1,51 @@
+# RoomMatch: files Git should never track.
+# Rules without a leading "/" apply in every folder (backend/ and frontend/).
+
+# ── Secrets ──
+# Real credentials (MongoDB password, JWT secret). Only the template is shared.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── Dependencies ──
+# Recreated by `npm install` from package-lock.json, which IS committed.
+node_modules/
+
+# ── Build output ──
+# Recreated by `npm run build`.
+dist/
+build/
+*.tsbuildinfo
+
+# ── Caches and test reports ──
+.cache/
+.eslintcache
+.vite/
+coverage/
+test-results/
+playwright-report/
+
+# ── Logs ──
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ── Editors ──
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+
+# ── Operating system ──
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Claude Code personal settings ──
+.claude/settings.local.json
