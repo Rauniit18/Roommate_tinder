@@ -22,6 +22,7 @@ import LikeButton from '../components/LikeButton';
 import { useLikes } from '../context/LikesContext';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import CompatibilityBadge from '../components/CompatibilityBadge';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { getListingById } from '../services/listingService';
 import { PREFERENCE_GROUPS } from '../constants/preferences';
@@ -151,9 +152,12 @@ export default function ProfileDetail() {
               className={isRoom ? 'size-20 shrink-0 rounded-full ring-4 ring-white shadow-card' : 'size-28 shrink-0 rounded-3xl shadow-card'}
             />
             <div className="min-w-0">
-              <span className="inline-flex items-center rounded-full bg-coral-50 px-3 py-1 text-xs font-semibold text-coral-700">
-                {isRoom ? 'Has a room' : 'Needs a room'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-coral-50 px-3 py-1 text-xs font-semibold text-coral-700">
+                  {isRoom ? 'Has a room' : 'Needs a room'}
+                </span>
+                <CompatibilityBadge score={listing.compatibility} tone="light" />
+              </div>
               <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
                 {user.name}, <span className="font-semibold text-navy-500">{user.age}</span>
               </h1>

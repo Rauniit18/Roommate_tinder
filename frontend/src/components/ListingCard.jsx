@@ -4,6 +4,7 @@ import SafeImage from './SafeImage';
 import PreferenceChip from './PreferenceChip';
 import LikeButton from './LikeButton';
 import Button from './Button';
+import CompatibilityBadge from './CompatibilityBadge';
 import { useAuth } from '../context/AuthContext';
 import { preferenceLabel } from '../constants/preferences';
 import { budgetLabel, formatAvailability, formatCurrency, placeLabel } from '../utils/format';
@@ -41,6 +42,7 @@ export default function ListingCard({ listing }) {
           {isRoom ? <Home className="size-3.5 text-coral-600" aria-hidden /> : <Search className="size-3.5 text-coral-600" aria-hidden />}
           {isRoom ? 'Room available' : 'Looking for a room'}
         </span>
+        <CompatibilityBadge score={listing.compatibility} className="absolute top-3 right-3" />
 
         <div className="absolute right-4 bottom-4 left-4 flex items-end gap-3">
           {isRoom && (

@@ -3,10 +3,12 @@ import Listing from '../models/Listing.js';
 import Match from '../models/Match.js';
 import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
+import { compatibilityScore } from '../utils/compatibility.js';
 import { listingQuerySchema, objectIdSchema } from '../utils/validators.js';
 
 const MAX_LISTINGS_PER_USER = 10;
-const OWNER_FIELDS = 'name age gender occupation profilePhoto bio';
+// `preferences` is only used for the compatibility score; it isn't copied into the listing JSON.
+const OWNER_FIELDS = 'name age gender occupation profilePhoto bio preferences';
 
 const SORTS = {
   newest: { createdAt: -1, _id: -1 },
@@ -17,6 +19,10 @@ const SORTS = {
 
 /** Case-insensitive "contains" match for user-typed text (regex characters escaped). */
 const contains = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+/** Lifestyle match between the logged-in viewer and a listing's owner; null for guests and your own listings. */
+const compatibilityWith = (viewer, owner) =>
+  viewer && !owner._id.equals(viewer._id) ? compatibilityScore(viewer.preferences, owner.preferences) : null;
 
 /** Validated request body → Listing document fields. Fields of the other type are cleared. */
 function toListingFields(d) {
@@ -119,7 +125,9 @@ export async function searchListings(req, res) {
 
   res.json({
     success: true,
-    items: listings.filter((l) => l.userId).map((l) => l.toPublicJSON(l.userId)),
+    items: listings
+      .filter((l) => l.userId)
+      .map((l) => ({ ...l.toPublicJSON(l.userId), compatibility: compatibilityWith(req.user, l.userId) })),
     total,
     page,
     pages,
@@ -149,7 +157,11 @@ export async function getListing(req, res) {
   const showAddress =
     isOwner || Boolean(req.user && (await Match.exists({ pairKey: Match.pairKeyFor(req.user._id, listing.userId._id) })));
 
-  res.json({ success: true, listing: listing.toPublicJSON(listing.userId, { showAddress }), isOwner });
+  res.json({
+    success: true,
+    listing: { ...listing.toPublicJSON(listing.userId, { showAddress }), compatibility: compatibilityWith(req.user, listing.userId) },
+    isOwner,
+  });
 }
 
 // POST /api/listings

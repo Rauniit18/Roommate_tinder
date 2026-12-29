@@ -4,6 +4,7 @@ import { Briefcase, Heart, MapPin, X } from 'lucide-react';
 import SafeImage from './SafeImage';
 import PreferenceChip from './PreferenceChip';
 import Button from './Button';
+import CompatibilityBadge from './CompatibilityBadge';
 import { useLikes } from '../context/LikesContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -198,6 +199,7 @@ function DeckCard({ listing, className, style, children, ...props }) {
       <SafeImage src={listing.user.photo} alt="" name={listing.user.name} className="size-full" loading="eager" draggable={false} />
       <div className="absolute inset-0 bg-gradient-to-t from-navy-950/95 via-navy-950/25 to-transparent" />
       <span className="absolute top-4 right-4 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-navy-900 shadow-sm">{price}</span>
+      <CompatibilityBadge score={listing.compatibility} className="absolute top-4 left-4" />
 
       <div className="absolute inset-x-0 bottom-0 space-y-3 p-5 text-white">
         <div>
