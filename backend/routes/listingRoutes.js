@@ -15,7 +15,7 @@ import { listingSchema, listingStatusSchema } from '../utils/validators.js';
 
 const router = Router();
 
-router.get('/', searchListings);
+router.get('/', optionalAuth, searchListings);
 router.get('/mine', requireAuth, getMyListings); // before /:id so "mine" isn't read as an id
 router.get('/:id', optionalAuth, getListing);
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -20,6 +20,7 @@ import SafeImage from '../components/SafeImage';
 import PreferenceChip from '../components/PreferenceChip';
 import LikeButton from '../components/LikeButton';
 import { useLikes } from '../context/LikesContext';
+import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { getListingById } from '../services/listingService';
@@ -32,25 +33,32 @@ export default function ProfileDetail() {
   const [listing, setListing] = useState(null);
   const [isOwner, setIsOwner] = useState(false);
   const { matchFor } = useLikes();
+  const { user: me } = useAuth();
   const [status, setStatus] = useState('loading'); // loading | ready | missing
+  const loadedId = useRef(null);
+  // The server decides what each viewer may see (e.g. the address after a match),
+  // so load again quietly when the viewer or the match state changes.
+  const matched = Boolean(listing && matchFor(listing.user.id));
 
   useDocumentTitle(listing ? listing.user.name : 'Profile');
 
   useEffect(() => {
     let active = true;
-    setStatus('loading');
+    if (loadedId.current !== id) setStatus('loading');
     getListingById(id)
       .then(({ listing: l, isOwner: mine }) => {
         if (!active) return;
+        loadedId.current = id;
         setListing(l);
         setIsOwner(mine);
         setStatus('ready');
       })
-      .catch(() => active && setStatus('missing'));
+      // A failed quiet reload keeps the page that is already showing.
+      .catch(() => active && loadedId.current !== id && setStatus('missing'));
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, me?.id, matched]);
 
   if (status === 'loading') return <ProfileSkeleton />;
 
@@ -193,6 +201,11 @@ export default function ProfileDetail() {
             {isRoom && listing.address && (
               <p className="mt-4 flex items-center gap-2 text-navy-500">
                 <MapPin className="size-4 text-coral-600" aria-hidden /> Approximate location: {listing.address}
+              </p>
+            )}
+            {isRoom && !listing.address && listing.addressHidden && (
+              <p className="mt-4 flex items-center gap-2 text-navy-500">
+                <Lock className="size-4 text-coral-600" aria-hidden /> {name} added a street or landmark. You’ll see it once you match.
               </p>
             )}
             {!isRoom && listing.preferredLocalities?.length > 0 && (

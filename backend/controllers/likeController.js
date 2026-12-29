@@ -12,7 +12,7 @@ const isDuplicateKey = (err) => err?.code === 11000;
 /** Upsert that tolerates the rare race where two requests insert the same key at once. */
 async function upsertOnce(Model, filter, insert) {
   const run = () =>
-    Model.findOneAndUpdate(filter, { $setOnInsert: insert }, { upsert: true, new: true, includeResultMetadata: true });
+    Model.findOneAndUpdate(filter, { $setOnInsert: insert }, { upsert: true, returnDocument: 'after', includeResultMetadata: true });
   try {
     return await run();
   } catch (err) {

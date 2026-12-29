@@ -70,9 +70,10 @@ listingSchema.pre('validate', function validateByType() {
 
 /**
  * What anyone browsing may see. `owner` is the populated User (or req.user).
- * Never includes the owner's email or phone.
+ * Never includes the owner's email or phone. The address is included only when
+ * the caller has checked that the viewer is the owner or matched with them.
  */
-listingSchema.methods.toPublicJSON = function toPublicJSON(owner) {
+listingSchema.methods.toPublicJSON = function toPublicJSON(owner, { showAddress = false } = {}) {
   const isRoom = this.listingType === 'HAVE_ROOM';
   const base = {
     id: this._id.toString(),
@@ -107,7 +108,10 @@ listingSchema.methods.toPublicJSON = function toPublicJSON(owner) {
       propertyType: this.propertyDetails?.propertyType ?? '',
       furnished: this.propertyDetails?.furnished ?? '',
       availableRooms: this.propertyDetails?.availableRooms ?? 1,
-      address: this.propertyDetails?.address ?? '',
+      // Everyone else sees only locality + city, and whether there is more to see after a match.
+      ...(showAddress
+        ? { address: this.propertyDetails?.address ?? '' }
+        : { addressHidden: Boolean(this.propertyDetails?.address) }),
       propertyPhotos: this.propertyPhotos,
     };
   }

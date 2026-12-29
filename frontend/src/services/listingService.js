@@ -2,10 +2,11 @@ import { api } from './api';
 
 /**
  * Listing data access (Express API).
- * getListings returns `{ items, total, page, pages }`.
+ * getListings returns `{ items, total, page, pages }`. Pass `exclude: 'answered'` (swipe deck)
+ * to also leave out people the logged-in user already liked or matched with.
  */
 
-const FILTER_KEYS = ['type', 'city', 'locality', 'minBudget', 'maxBudget', 'occupation', 'moveInBy', 'sort', 'page', 'limit'];
+const FILTER_KEYS = ['type', 'city', 'locality', 'minBudget', 'maxBudget', 'occupation', 'moveInBy', 'sort', 'page', 'limit', 'exclude'];
 
 const toQuery = (filters) => {
   const params = new URLSearchParams();

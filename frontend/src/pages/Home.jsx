@@ -24,16 +24,20 @@ import { getFeaturedListings, getListings } from '../services/listingService';
 
 export default function Home() {
   useDocumentTitle();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  const userId = user?.id;
   const [deck, setDeck] = useState(null);
   const [rooms, setRooms] = useState(null);
   const [seekers, setSeekers] = useState(null);
   const [counts, setCounts] = useState({ HAVE_ROOM: 0, NEED_ROOM: 0 });
 
+  // Results depend on who is logged in (own listings, passes, likes are hidden), so wait for
+  // the session check and load again after logging in or out.
   useEffect(() => {
+    if (authLoading) return undefined;
     let active = true;
     Promise.all([
-      getListings({ limit: 8, sort: 'newest' }),
+      getListings({ limit: 8, sort: 'newest', exclude: 'answered' }),
       getFeaturedListings('HAVE_ROOM', 3),
       getFeaturedListings('NEED_ROOM', 3),
       getListings({ type: 'HAVE_ROOM', limit: 1 }),
@@ -55,11 +59,11 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authLoading, userId]);
 
   return (
     <>
-      <Hero deck={deck && deck.filter((l) => l.user.id !== user?.id)} counts={counts} />
+      <Hero deck={deck && deck.filter((l) => l.user.id !== userId)} counts={counts} loggedIn={Boolean(user)} />
       <FeaturedRow
         eyebrow="I need a room"
         title="Rooms available now"
@@ -90,7 +94,7 @@ export default function Home() {
 
 /* ───────────────────────── Hero ───────────────────────── */
 
-function Hero({ deck, counts }) {
+function Hero({ deck, counts, loggedIn }) {
   return (
     <section className="relative isolate overflow-hidden">
       {/* Background: soft coral glow + faint dot grid */}
@@ -138,7 +142,7 @@ function Hero({ deck, counts }) {
         <div className="relative">
           {deck === null ? (
             <div className="mx-auto aspect-[3/4] w-full max-w-[340px] animate-pulse rounded-[28px] bg-navy-50" aria-hidden />
-          ) : deck.length ? (
+          ) : deck.length || loggedIn ? (
             <SwipeDeck listings={deck} />
           ) : (
             <div className="mx-auto flex aspect-[3/4] w-full max-w-[340px] flex-col items-center justify-center rounded-[28px] border border-dashed border-navy-200 bg-white/70 p-8 text-center backdrop-blur">

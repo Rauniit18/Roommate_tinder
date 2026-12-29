@@ -3,48 +3,70 @@ import { Link } from 'react-router-dom';
 import { Briefcase, Heart, MapPin, X } from 'lucide-react';
 import SafeImage from './SafeImage';
 import PreferenceChip from './PreferenceChip';
+import Button from './Button';
 import { useLikes } from '../context/LikesContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { passUser } from '../services/socialService';
 import { preferenceLabel } from '../constants/preferences';
 import { cn, firstName, formatCurrencyShort, placeLabel } from '../utils/format';
 
 const SWIPE_THRESHOLD = 110;
 const EXIT_MS = 320;
 
+/** One card per person, leaving out the people already answered during this visit. */
+const unanswered = (listings, answered) => {
+  const seen = new Set(answered);
+  return listings.filter((l) => {
+    if (seen.has(l.user.id)) return false;
+    seen.add(l.user.id);
+    return true;
+  });
+};
+
 /**
  * Tinder-style card stack. Drag the top card (mouse or touch) or use the
  * Pass / Like buttons. Likes go through LikesContext like everywhere else.
- * Guests can play with the deck; a right swipe only nudges them to sign up.
+ * Guests can play with the deck (it loops); a right swipe only nudges them to sign up.
+ * Logged-in users see each person once: likes and passes are saved, and an empty
+ * state shows when the cards run out.
  */
 export default function SwipeDeck({ listings }) {
-  const { isLiked, matchFor, like } = useLikes();
+  const { isLiked, matchFor, like, refresh } = useLikes();
   const { user } = useAuth();
   const { notify } = useToast();
   const nudged = useRef(false);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(0); // guests only
+  const [answered, setAnswered] = useState(() => new Set()); // logged in: people swiped this visit
   const [dragX, setDragX] = useState(0);
   const [exiting, setExiting] = useState(null); // 'left' | 'right' | null
   const start = useRef(null);
 
-  if (!listings.length) return null;
+  const cards = user ? unanswered(listings, answered) : listings;
+  if (!cards.length) return user ? <DeckFinished /> : null;
 
-  const at = (offset) => listings[(index + offset) % listings.length];
+  const at = (offset) => (user ? cards[offset] : cards[(index + offset) % cards.length]);
   const top = at(0);
 
   const decide = (direction) => {
     if (exiting) return;
+    const personId = top.user.id;
+    const alreadyDecided = isLiked(personId) || Boolean(matchFor(personId));
     if (direction === 'right') {
       if (!user) {
         if (!nudged.current) notify('Sign up to like people for real and get matches.', { tone: 'info' });
         nudged.current = true;
-      } else if (!isLiked(top.user.id) && !matchFor(top.user.id)) {
+      } else if (!alreadyDecided) {
         like(top);
       }
+    } else if (user?.profileCompleted && !alreadyDecided) {
+      // Saved as "not interested", so they leave your deck, discovery and "Liked you" list.
+      passUser(personId).then(refresh, (err) => notify(err.message, { tone: 'info' }));
     }
     setExiting(direction);
     setTimeout(() => {
-      setIndex((i) => (i + 1) % listings.length);
+      if (user) setAnswered((s) => new Set(s).add(personId));
+      else setIndex((i) => (i + 1) % cards.length);
       setExiting(null);
       setDragX(0);
     }, EXIT_MS);
@@ -74,7 +96,7 @@ export default function SwipeDeck({ listings }) {
     <div className="relative mx-auto w-full max-w-[340px]">
       <div className="relative aspect-[3/4]">
         {/* Background cards */}
-        {[2, 1].map((depth) => (
+        {[2, 1].filter((depth) => at(depth)).map((depth) => (
           <DeckCard
             key={`${at(depth).id}-${depth}`}
             listing={at(depth)}
@@ -139,6 +161,26 @@ export default function SwipeDeck({ listings }) {
         </button>
       </div>
       <p className="mt-3 text-center text-xs text-navy-400">Drag the card, or tap a button</p>
+    </div>
+  );
+}
+
+function DeckFinished() {
+  return (
+    <div
+      role="status"
+      className="mx-auto flex aspect-[3/4] w-full max-w-[340px] flex-col items-center justify-center rounded-[28px] border border-dashed border-navy-200 bg-white/70 p-8 text-center backdrop-blur"
+    >
+      <span className="grid size-14 place-items-center rounded-2xl bg-coral-50 text-coral-600">
+        <Heart className="size-7" aria-hidden />
+      </span>
+      <p className="mt-5 font-heading text-xl font-semibold text-navy-900">No one new to swipe</p>
+      <p className="mt-2 text-sm text-navy-500">
+        You’ve answered everyone in this stack. Browse all listings, or come back later for new people.
+      </p>
+      <Button to="/discover" className="mt-6">
+        Browse listings
+      </Button>
     </div>
   );
 }

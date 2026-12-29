@@ -276,7 +276,7 @@ function ListingEditor({ initial, isEdit, listingId }) {
                           </>
                         }
                         placeholder="e.g. Near 12th Main, Indiranagar"
-                        hint="A street or landmark is enough. Don’t add your flat or house number."
+                        hint="A street or landmark is enough. Only people you match with can see it. Don’t add your flat or house number."
                         maxLength={200}
                         {...bind('address')}
                       />

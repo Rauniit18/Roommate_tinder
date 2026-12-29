@@ -1,4 +1,6 @@
+import Like from '../models/Like.js';
 import Listing from '../models/Listing.js';
+import Match from '../models/Match.js';
 import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import { listingQuerySchema, objectIdSchema } from '../utils/validators.js';
@@ -55,6 +57,19 @@ function toListingFields(d) {
   };
 }
 
+/**
+ * People a logged-in user shouldn't see in search: themselves and everyone they passed.
+ * With `answered` (the swipe deck), also everyone they liked or matched with.
+ */
+async function hiddenUserIds(me, { answered }) {
+  const [decided, matches] = await Promise.all([
+    Like.find(answered ? { senderId: me } : { senderId: me, status: 'PASSED' }).distinct('receiverId'),
+    answered ? Match.find({ users: me }).select('users').lean() : [],
+  ]);
+  const matchedIds = matches.flatMap((m) => m.users.filter((u) => !u.equals(me)));
+  return [me, ...decided, ...matchedIds];
+}
+
 /** Loads a listing owned by the logged-in user. Someone else's listing is reported as not found. */
 async function findOwnListing(req) {
   const parsed = objectIdSchema.safeParse(req.params.id);
@@ -65,6 +80,7 @@ async function findOwnListing(req) {
 }
 
 // GET /api/listings — public discovery with filters, sorting and pagination.
+// Logged in: your own listings and people you passed are hidden (see hiddenUserIds).
 export async function searchListings(req, res) {
   const parsed = listingQuerySchema.safeParse(req.query);
   if (!parsed.success) {
@@ -85,6 +101,10 @@ export async function searchListings(req, res) {
   if (q.prefs.length) filter.preferences = { $all: q.prefs };
   if (q.occupation) {
     filter.userId = { $in: await User.find({ occupation: contains(q.occupation) }).distinct('_id') };
+  }
+  // Same `userId` condition as the occupation filter, so count and pages stay correct.
+  if (req.user) {
+    filter.userId = { ...filter.userId, $nin: await hiddenUserIds(req.user._id, { answered: q.exclude === 'answered' }) };
   }
 
   const total = await Listing.countDocuments(filter);
@@ -109,7 +129,11 @@ export async function searchListings(req, res) {
 // GET /api/listings/mine — the logged-in user's listings, including paused ones.
 export async function getMyListings(req, res) {
   const listings = await Listing.find({ userId: req.user._id }).sort({ createdAt: -1 });
-  res.json({ success: true, items: listings.map((l) => l.toPublicJSON(req.user)), max: MAX_LISTINGS_PER_USER });
+  res.json({
+    success: true,
+    items: listings.map((l) => l.toPublicJSON(req.user, { showAddress: true })),
+    max: MAX_LISTINGS_PER_USER,
+  });
 }
 
 // GET /api/listings/:id — public; a paused listing is visible only to its owner.
@@ -121,7 +145,11 @@ export async function getListing(req, res) {
   const isOwner = Boolean(req.user && listing?.userId?._id.equals(req.user._id));
   if (!listing || !listing.userId || (!listing.isActive && !isOwner)) throw new ApiError(404, 'Listing not found.');
 
-  res.json({ success: true, listing: listing.toPublicJSON(listing.userId), isOwner });
+  // The address is only for the owner and people they've matched with.
+  const showAddress =
+    isOwner || Boolean(req.user && (await Match.exists({ pairKey: Match.pairKeyFor(req.user._id, listing.userId._id) })));
+
+  res.json({ success: true, listing: listing.toPublicJSON(listing.userId, { showAddress }), isOwner });
 }
 
 // POST /api/listings
@@ -135,7 +163,7 @@ export async function createListing(req, res) {
   }
 
   const listing = await Listing.create({ ...toListingFields(req.body), userId: req.user._id });
-  res.status(201).json({ success: true, listing: listing.toPublicJSON(req.user) });
+  res.status(201).json({ success: true, listing: listing.toPublicJSON(req.user, { showAddress: true }) });
 }
 
 // PUT /api/listings/:id — full update by the owner. The listing type can't change.
@@ -149,7 +177,7 @@ export async function updateListing(req, res) {
 
   listing.set(toListingFields(req.body));
   await listing.save();
-  res.json({ success: true, listing: listing.toPublicJSON(req.user) });
+  res.json({ success: true, listing: listing.toPublicJSON(req.user, { showAddress: true }) });
 }
 
 // PATCH /api/listings/:id/status — pause or re-activate.
@@ -157,7 +185,7 @@ export async function setListingStatus(req, res) {
   const listing = await findOwnListing(req);
   listing.isActive = req.body.isActive;
   await listing.save();
-  res.json({ success: true, listing: listing.toPublicJSON(req.user) });
+  res.json({ success: true, listing: listing.toPublicJSON(req.user, { showAddress: true }) });
 }
 
 // DELETE /api/listings/:id

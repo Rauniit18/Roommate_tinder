@@ -170,6 +170,8 @@ export const listingQuerySchema = z.object({
     .transform((s) => (s ? [...new Set(s.split(',').filter(Boolean))] : []))
     .pipe(z.array(z.enum(PREFERENCE_IDS, 'Unknown preference')).max(PREFERENCE_IDS.length)),
   sort: z.preprocess(blankToUndefined, z.enum(LISTING_SORTS).default('newest')),
+  // 'answered' (swipe deck): also hide people you already liked or matched with. Ignored for guests.
+  exclude: z.preprocess(blankToUndefined, z.enum(['answered']).optional()),
   page: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(1000).default(1)),
   limit: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(24).default(12)),
 });

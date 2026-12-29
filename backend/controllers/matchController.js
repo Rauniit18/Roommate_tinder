@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import Conversation from '../models/Conversation.js';
 import Like from '../models/Like.js';
 import Match from '../models/Match.js';
@@ -65,25 +66,36 @@ export async function getMatches(req, res) {
 }
 
 // DELETE /api/matches/:id — unmatch: removes the match and the chat for both people.
+// All database changes happen in one transaction: either everything is removed or nothing is.
 export async function unmatch(req, res) {
   const id = parseId(req.params.id, 'Match');
-  const match = await Match.findOne({ _id: id, users: req.user._id });
-  if (!match) throw new ApiError(404, 'Match not found.');
+  const me = req.user._id;
+  let matchId = null;
+  let other = null;
+  let conversationId = null;
 
-  const other = match.users.find((u) => !u.equals(req.user._id));
-  const conversation = await Conversation.findOne({ matchId: match._id }).select('_id');
-  if (conversation) {
-    await Message.deleteMany({ conversationId: conversation._id });
-    await conversation.deleteOne();
-  }
-  await match.deleteOne();
-  // Recorded as "not interested": they won't reappear in your "Liked you" list, and you
-  // only match again if you like them again yourself.
-  await Like.updateOne({ senderId: req.user._id, receiverId: other }, { $set: { status: 'PASSED' } });
+  await mongoose.connection.transaction(async (session) => {
+    const match = await Match.findOne({ _id: id, users: me }).session(session);
+    if (!match) throw new ApiError(404, 'Match not found.');
 
-  const payload = { matchId: match._id.toString(), conversationId: conversation?._id.toString() ?? null };
+    matchId = match._id.toString();
+    other = match.users.find((u) => !u.equals(me));
+    const conversation = await Conversation.findOne({ matchId: match._id }).select('_id').session(session);
+    conversationId = conversation?._id.toString() ?? null;
+    if (conversation) {
+      await Message.deleteMany({ conversationId: conversation._id }, { session });
+      await Conversation.deleteOne({ _id: conversation._id }, { session });
+    }
+    await Match.deleteOne({ _id: match._id }, { session });
+    // Recorded as "not interested": they won't reappear in your "Liked you" list, and you
+    // only match again if you like them again yourself.
+    await Like.updateOne({ senderId: me, receiverId: other }, { $set: { status: 'PASSED' } }, { session });
+  });
+
+  // Only after the transaction has committed.
+  const payload = { matchId, conversationId };
   emitToUser(other, 'match:removed', payload);
-  emitToUser(req.user._id, 'match:removed', payload);
+  emitToUser(me, 'match:removed', payload);
   res.json({ success: true });
 }
 
