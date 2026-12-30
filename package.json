@@ -1,0 +1,14 @@
+{
+  "name": "roommatch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RoomMatch: one Node server for the API, Socket.IO and the built React app.",
+  "scripts": {
+    "build": "npm ci --prefix backend --omit=dev && npm ci --prefix frontend --include=dev && npm run build --prefix frontend",
+    "start": "npm start --prefix backend",
+    "test": "npm test --prefix backend"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

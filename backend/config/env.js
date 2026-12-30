@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Central place for configuration. Values come from environment variables
@@ -19,6 +20,7 @@ if (process.env.JWT_SECRET.length < 32) {
 }
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
+const production = nodeEnv === 'production';
 
 export const env = {
   nodeEnv,
@@ -29,11 +31,17 @@ export const env = {
   // 'lax' works when the frontend and API share a site (dev proxy, or same domain in prod).
   // Use 'none' only if they are deployed on different sites (requires HTTPS).
   cookieSameSite: process.env.COOKIE_SAMESITE || 'lax',
-  // Comma-separated list of allowed frontend origins.
-  clientOrigins: (process.env.CLIENT_URL ?? 'http://localhost:5173')
-    .split(',')
-    .map((o) => o.trim())
+  // Allowed frontend origins (CORS + Socket.IO): CLIENT_URL is a comma-separated list
+  // (the Vite dev server by default in development). On Render the app's own public URL
+  // (RENDER_EXTERNAL_URL, set by Render) is added, because there the API serves the frontend.
+  clientOrigins: [
+    ...(process.env.CLIENT_URL ?? (production ? '' : 'http://localhost:5173')).split(','),
+    process.env.RENDER_EXTERNAL_URL ?? '',
+  ]
+    .map((o) => o.trim().replace(/\/$/, ''))
     .filter(Boolean),
+  // Built React app that Express serves in production (`npm run build` in frontend/).
+  clientDist: process.env.CLIENT_DIST_DIR || fileURLToPath(new URL('../../frontend/dist', import.meta.url)),
 };
 
-export const isProduction = nodeEnv === 'production';
+export const isProduction = production;

@@ -1,0 +1,29 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec).
+# One web service: Express serves the API, Socket.IO and the built React app from one origin.
+# No secret values live in this file: Render asks you for MONGODB_URI when you create the
+# Blueprint, and generates JWT_SECRET itself.
+services:
+  - type: web
+    name: roommatch
+    runtime: node
+    plan: free
+    # Pick the region closest to your MongoDB Atlas cluster. It can't be changed later.
+    region: singapore
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    # The Node version comes from "engines" in the root package.json (22.x).
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false # secret: you paste it in the Render Dashboard
+      - key: JWT_SECRET
+        generateValue: true # Render generates a random 256-bit value
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: COOKIE_SAMESITE
+        value: lax
+      # CLIENT_URL is not needed: the app always allows its own Render URL (RENDER_EXTERNAL_URL,
+      # set by Render). Add it only for a custom domain, e.g. https://roommatch.example.com
