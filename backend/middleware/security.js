@@ -43,6 +43,15 @@ export const messageLimiter = rateLimit({
   handler: (req, res, next) => next(new ApiError(429, 'You’re sending messages too fast. Please wait a moment.')),
 });
 
+/** Photo uploads: a full listing (10 photos) plus a profile photo and some retries. */
+export const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: (req, res, next) => next(new ApiError(429, 'You’ve uploaded a lot of photos. Please wait a few minutes and try again.')),
+});
+
 /** Slows down password guessing on login/registration. */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

@@ -30,8 +30,9 @@ export function errorHandler(err, req, res, next) {
 
   res.status(status).json({
     success: false,
-    // Never leak internal error details to clients in production.
-    message: status >= 500 && isProduction ? 'Something went wrong. Please try again.' : apiErr.message,
+    // Never leak internal error details to clients in production. Our own ApiErrors are
+    // written for users (e.g. "Photo uploads aren't set up"), so those messages are kept.
+    message: status >= 500 && isProduction && !(err instanceof ApiError) ? 'Something went wrong. Please try again.' : apiErr.message,
     ...(apiErr.details ? { errors: apiErr.details } : {}),
   });
 }

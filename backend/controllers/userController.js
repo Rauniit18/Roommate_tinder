@@ -1,5 +1,6 @@
 import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
+import { assertOwnPhotos, deleteRemovedPhotos } from '../utils/cloudinary.js';
 import { objectIdSchema } from '../utils/validators.js';
 
 const OPTIONAL_FIELDS = ['gender', 'phone', 'bio', 'locality', 'profilePhoto'];
@@ -8,6 +9,13 @@ const OPTIONAL_FIELDS = ['gender', 'phone', 'bio', 'locality', 'profilePhoto'];
 export async function updateMyProfile(req, res) {
   const user = req.user;
   const data = req.body; // already validated + whitelisted by profileSchema
+  const previousPhoto = user.profilePhoto;
+  // A new photo must be one this user uploaded; their current photo may stay as it is.
+  assertOwnPhotos(data.profilePhoto ? [data.profilePhoto] : [], {
+    userId: user._id,
+    current: previousPhoto ? [previousPhoto] : [],
+    field: 'profilePhoto',
+  });
 
   user.set({
     name: data.name,
@@ -21,6 +29,7 @@ export async function updateMyProfile(req, res) {
 
   user.refreshCompletion();
   await user.save();
+  deleteRemovedPhotos([previousPhoto], [user.profilePhoto], user._id); // a replaced or removed photo
   res.json({ success: true, user: user.toPrivateJSON() });
 }
 

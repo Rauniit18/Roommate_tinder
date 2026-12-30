@@ -12,6 +12,7 @@ import listingRoutes from './routes/listingRoutes.js';
 import likeRoutes from './routes/likeRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
 import conversationRoutes from './routes/conversationRoutes.js';
+import uploadRoutes from './routes/uploadRoutes.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { requireCsrfHeader } from './middleware/security.js';
 import { ApiError } from './utils/ApiError.js';
@@ -31,8 +32,10 @@ app.use(
   helmet({
     contentSecurityPolicy: {
       // Helmet's default policy stays on (scripts only from this site, no plugins, no framing…).
-      // Profile and property photos are https:// links to other sites, so images may come from
-      // any https: URL (and data: URIs). Google Fonts already fit the defaults
+      // Photos are served by Cloudinary (res.cloudinary.com), and listings made before uploads
+      // existed may still show https:// links to other sites, so images may come from any https:
+      // URL (and data: URIs). Uploads go through our own API, so connect-src stays 'self'.
+      // Google Fonts already fit the defaults
       // (style-src and font-src allow https:), and Socket.IO is same-origin ('self').
       directives: {
         'img-src': ["'self'", 'https:', 'data:'],
@@ -64,6 +67,7 @@ app.use('/api/listings', listingRoutes);
 app.use('/api/likes', likeRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api/conversations', conversationRoutes);
+app.use('/api/uploads', uploadRoutes);
 // Unknown API routes get a JSON 404, never the React page.
 app.use('/api', notFound);
 

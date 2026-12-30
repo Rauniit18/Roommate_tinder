@@ -51,7 +51,7 @@ export const profileSchema = z.object({
     .string()
     .trim()
     .max(500)
-    .refine((v) => v === '' || /^https:\/\/\S+$/i.test(v), 'Photo must be an https:// image link')
+    .refine((v) => v === '' || /^https:\/\/\S+$/i.test(v), 'That photo address isn’t valid')
     .optional()
     .transform((v) => (v ? v : undefined)),
   preferences: z.array(z.enum(PREFERENCE_IDS, 'Unknown preference')).max(PREFERENCE_IDS.length).default([])
@@ -92,7 +92,8 @@ const preferenceList = z
   .default([])
   .transform((arr) => [...new Set(arr)]);
 
-const httpsUrl = z.string().trim().max(500).regex(/^https:\/\/\S+$/i, 'Photo links must start with https://');
+// Photo URLs come from our upload endpoint; the controller checks they're the user's own uploads.
+const photoUrl = z.string().trim().max(500).regex(/^https:\/\/\S+$/i, 'That photo address isn’t valid');
 
 const listingCommon = {
   city: z.string({ error: 'City is required' }).trim().min(2, 'City is required').max(60),
@@ -115,7 +116,11 @@ const haveRoomSchema = z
     rentPerPerson: requiredAmount('Rent per person'),
     totalRent: optionalAmount('Total rent'),
     moveInDate: dateOnly('Pick the date the room is available from'),
-    propertyPhotos: z.array(httpsUrl).max(10, 'Add at most 10 photos').default([]),
+    propertyPhotos: z
+      .array(photoUrl)
+      .max(10, 'Add at most 10 photos')
+      .default([])
+      .transform((arr) => [...new Set(arr)]),
   })
   .refine((d) => d.totalRent == null || d.totalRent >= d.rentPerPerson, {
     path: ['totalRent'],

@@ -11,3 +11,5 @@ process.env.JWT_EXPIRES_IN = '1h';
 process.env.CLIENT_URL = 'http://localhost:5173';
 delete process.env.RENDER_EXTERNAL_URL;
 delete process.env.COOKIE_SAMESITE;
+// Real Cloudinary keys from the shell must never reach tests (uploads.test.js uses a fake).
+for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_URL']) delete process.env[key];

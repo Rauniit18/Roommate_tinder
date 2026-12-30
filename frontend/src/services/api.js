@@ -2,6 +2,7 @@
  * Thin fetch wrapper for the RoomMatch API.
  *  - Sends the httpOnly auth cookie (credentials: 'include').
  *  - Adds the X-Requested-With header the backend requires for CSRF protection.
+ *  - Sends plain objects as JSON, and FormData (photo uploads) as multipart.
  *  - Throws ApiError with the server's message and per-field errors.
  */
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
@@ -15,6 +16,7 @@ export class ApiError extends Error {
 }
 
 export async function api(path, { method = 'GET', body, signal } = {}) {
+  const isForm = body instanceof FormData; // the browser sets the multipart Content-Type itself
   let res;
   try {
     res = await fetch(`${BASE_URL}${path}`, {
@@ -23,9 +25,9 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
       credentials: 'include',
       headers: {
         'X-Requested-With': 'RoomMatch',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
   } catch (err) {
     if (err.name === 'AbortError') throw err;

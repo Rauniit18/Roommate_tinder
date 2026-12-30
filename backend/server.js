@@ -4,6 +4,7 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { initSocket } from './realtime/socket.js';
+import { uploadsConfigured } from './utils/cloudinary.js';
 
 // Starts the real server: database first, then HTTP + Socket.IO on one port.
 await connectDB();
@@ -11,6 +12,9 @@ const server = createServer(app);
 const io = initSocket(server);
 server.listen(env.port, () => {
   console.log(`RoomMatch API running on http://localhost:${env.port} (${env.nodeEnv})`);
+  if (!uploadsConfigured()) {
+    console.warn('⚠ Cloudinary isn’t configured (CLOUDINARY_CLOUD_NAME, _API_KEY, _API_SECRET): photo uploads are off.');
+  }
 });
 
 // ── Graceful shutdown ──

@@ -9,10 +9,11 @@ import SafeImage from '../components/SafeImage';
 import Button from '../components/Button';
 import Spinner from '../components/Spinner';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import usePhotoUpload from '../hooks/usePhotoUpload';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { updateMyProfile } from '../services/userService';
-import { validateProfile } from '../services/validation';
+import { MAX_PHOTO_MB, validateProfile } from '../services/validation';
 import { CITIES, PREFERENCE_GROUPS } from '../constants/preferences';
 import { cn } from '../utils/format';
 
@@ -48,6 +49,7 @@ export default function ProfileForm({ mode = 'edit' }) {
   const [serverErrors, setServerErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const errors = { ...serverErrors, ...(submitted ? validateProfile(values) : {}) };
 
   const set = (key, value) => {
@@ -56,6 +58,10 @@ export default function ProfileForm({ mode = 'edit' }) {
     setValues((v) => ({ ...v, [key]: value }));
   };
   const bind = (key) => ({ value: values[key], onChange: (e) => set(key, e.target.value), error: errors[key] });
+
+  // The photo is uploaded as soon as it's picked; saving the form then stores its URL.
+  const photo = usePhotoUpload({ onUploaded: ([url]) => set('profilePhoto', url), onError: setPhotoError });
+  const photoMessage = photoError || errors.profilePhoto;
 
   const togglePreference = (id) =>
     set('preferences', values.preferences.includes(id) ? values.preferences.filter((p) => p !== id) : [...values.preferences, id]);
@@ -107,7 +113,7 @@ export default function ProfileForm({ mode = 'edit' }) {
           {/* ── Photo & basics ── */}
           <Section icon={UserRound} title="The basics">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-              <div className="flex flex-col items-center gap-2">
+              <div className="flex flex-col items-center gap-2 sm:w-40">
                 <SafeImage
                   key={values.profilePhoto}
                   src={values.profilePhoto || undefined}
@@ -115,19 +121,35 @@ export default function ProfileForm({ mode = 'edit' }) {
                   name={values.name || user.name}
                   className="size-28 rounded-3xl shadow-card"
                 />
-                <span className="inline-flex items-center gap-1 text-xs text-navy-400">
-                  <Camera className="size-3.5" aria-hidden /> Preview
-                </span>
+                <Button variant="outline" size="sm" className="mt-1" onClick={photo.pick} disabled={photo.uploading > 0}>
+                  {photo.uploading ? (
+                    <>
+                      <Spinner className="size-4" /> Uploading…
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="size-4" aria-hidden /> {values.profilePhoto ? 'Change photo' : 'Upload photo'}
+                    </>
+                  )}
+                </Button>
+                <input {...photo.inputProps} />
+                {values.profilePhoto && !photo.uploading && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoError('');
+                      set('profilePhoto', '');
+                    }}
+                    className="cursor-pointer text-sm font-medium text-navy-500 transition-colors hover:text-coral-700"
+                  >
+                    Remove photo
+                  </button>
+                )}
+                <p className={cn('text-center text-xs', photoMessage ? 'text-coral-700' : 'text-navy-400')} role={photoMessage ? 'alert' : undefined}>
+                  {photoMessage || `JPG, PNG or WebP, up to ${MAX_PHOTO_MB} MB.`}
+                </p>
               </div>
               <div className="grid flex-1 gap-5 sm:grid-cols-2">
-                <FormField
-                  className="sm:col-span-2"
-                  label="Profile photo link"
-                  placeholder="https://…"
-                  hint="Paste an https image link for now. Photo upload arrives in a later update."
-                  inputMode="url"
-                  {...bind('profilePhoto')}
-                />
                 <FormField label="Full name" autoComplete="name" {...bind('name')} />
                 <FormField label="Age" type="number" inputMode="numeric" min="18" max="99" {...bind('age')} />
                 <div>
@@ -232,7 +254,7 @@ export default function ProfileForm({ mode = 'edit' }) {
                     Cancel
                   </Button>
                 )}
-                <Button type="submit" className="flex-1 sm:flex-none" disabled={saving}>
+                <Button type="submit" className="flex-1 sm:flex-none" disabled={saving || photo.uploading > 0}>
                   {saving ? (
                     <>
                       <Spinner /> Saving…

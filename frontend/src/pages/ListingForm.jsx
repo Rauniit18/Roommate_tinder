@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Camera, Check, DoorOpen, Home, IndianRupee, KeyRound, MapPin, PenLine, UserRoundPen, Wallet } from 'lucide-react';
+import { Camera, Check, DoorOpen, Home, ImagePlus, IndianRupee, KeyRound, MapPin, PenLine, Star, UserRoundPen, Wallet, X } from 'lucide-react';
 import FormField, { SelectField, TextAreaField } from '../components/FormField';
 import FormAlert from '../components/FormAlert';
 import Section from '../components/FormSection';
@@ -9,10 +9,11 @@ import SafeImage from '../components/SafeImage';
 import Button from '../components/Button';
 import Spinner from '../components/Spinner';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import usePhotoUpload from '../hooks/usePhotoUpload';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { createListing, getListingById, updateListing } from '../services/listingService';
-import { splitLinks, splitList, validateListing } from '../services/validation';
+import { MAX_PHOTO_MB, splitList, validateListing } from '../services/validation';
 import { CITIES, LISTING_TYPES, PREFERENCE_GROUPS } from '../constants/preferences';
 import { ACCOMMODATION_TYPES, FURNISHING, MAX_PHOTOS, PROPERTY_TYPES } from '../constants/listingOptions';
 import { cn } from '../utils/format';
@@ -20,6 +21,9 @@ import { cn } from '../utils/format';
 const focusFirstInvalid = () => requestAnimationFrame(() => document.querySelector('[aria-invalid="true"]')?.focus());
 const toDateInput = (iso) => (iso ? String(iso).slice(0, 10) : '');
 const numberOrBlank = (s) => (String(s).trim() === '' ? '' : Number(s));
+// Round buttons on a photo tile (make cover, remove).
+const PHOTO_BUTTON =
+  'absolute top-1.5 grid size-8 cursor-pointer place-items-center rounded-full bg-white/95 text-navy-700 shadow-sm transition-colors hover:text-coral-700';
 const maxDate = () => new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 const TYPE_OPTIONS = [
@@ -48,7 +52,7 @@ const fromUser = (user, type) => ({
   availableRooms: '1',
   rentPerPerson: '',
   totalRent: '',
-  photos: '',
+  photos: [], // Cloudinary URLs, in order; the first is the cover
   preferredLocalities: user.locality ?? '',
   accommodationType: '',
   budgetMin: '',
@@ -68,7 +72,7 @@ const fromListing = (l) => ({
   availableRooms: String(l.availableRooms ?? 1),
   rentPerPerson: l.rentPerPerson ?? '',
   totalRent: l.totalRent ?? '',
-  photos: (l.propertyPhotos ?? []).join('\n'),
+  photos: l.propertyPhotos ?? [],
   preferredLocalities: (l.preferredLocalities ?? []).join(', '),
   accommodationType: l.accommodationType ?? '',
   budgetMin: l.budgetMin ?? '',
@@ -96,7 +100,7 @@ function toPayload(v) {
       availableRooms: numberOrBlank(v.availableRooms),
       rentPerPerson: numberOrBlank(v.rentPerPerson),
       totalRent: numberOrBlank(v.totalRent),
-      propertyPhotos: splitLinks(v.photos),
+      propertyPhotos: v.photos,
     };
   }
   return {
@@ -169,7 +173,20 @@ function ListingEditor({ initial, isEdit, listingId }) {
   const togglePreference = (pref) =>
     set('preferences', values.preferences.includes(pref) ? values.preferences.filter((p) => p !== pref) : [...values.preferences, pref]);
 
-  const photoLinks = splitLinks(values.photos).filter((l) => /^https:\/\/\S+$/i.test(l)).slice(0, MAX_PHOTOS);
+  // Photos upload as soon as they're picked; saving the listing stores their URLs.
+  const [photoError, setPhotoError] = useState('');
+  const setPhotos = (update) => {
+    setFormError('');
+    setServerErrors(({ propertyPhotos: _, ...rest }) => rest);
+    setValues((v) => ({ ...v, photos: update(v.photos) }));
+  };
+  const upload = usePhotoUpload({
+    multiple: true,
+    limit: MAX_PHOTOS - values.photos.length,
+    onUploaded: (urls) => setPhotos((photos) => [...photos, ...urls].slice(0, MAX_PHOTOS)),
+    onError: setPhotoError,
+  });
+  const photoMessage = photoError || errors.propertyPhotos;
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -312,31 +329,69 @@ function ListingEditor({ initial, isEdit, listingId }) {
                   </Section>
 
                   <Section icon={Camera} title="Photos" subtitle="Listings with photos get far more attention.">
-                    <TextAreaField
-                      label={
-                        <>
-                          Photo links <span className="font-normal text-navy-400">(optional)</span>
-                        </>
-                      }
-                      rows={3}
-                      placeholder={'https://…\nhttps://…'}
-                      hint={`Paste up to ${MAX_PHOTOS} https:// image links, one per line. The first one is the cover photo. Photo upload arrives in a later update.`}
-                      {...bind('photos', 'propertyPhotos')}
-                    />
-                    {photoLinks.length > 0 && (
-                      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5" aria-label="Photo previews">
-                        {photoLinks.map((src, i) => (
-                          <li key={`${src}-${i}`} className="relative">
-                            <SafeImage src={src} alt={`Photo ${i + 1} preview`} className="aspect-[4/3] rounded-xl" />
-                            {i === 0 && (
+                    <div>
+                      <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5" aria-label="Photos">
+                        {values.photos.map((src, i) => (
+                          <li key={src} className="relative">
+                            <SafeImage src={src} alt={`Photo ${i + 1}`} className="aspect-[4/3] rounded-xl" />
+                            {i === 0 ? (
                               <span className="absolute top-1.5 left-1.5 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-navy-900">
                                 Cover
                               </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPhotos((photos) => [src, ...photos.filter((p) => p !== src)])}
+                                className={cn(PHOTO_BUTTON, 'left-1.5')}
+                                aria-label={`Make photo ${i + 1} the cover`}
+                                title="Make cover"
+                              >
+                                <Star className="size-4" aria-hidden />
+                              </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => setPhotos((photos) => photos.filter((p) => p !== src))}
+                              className={cn(PHOTO_BUTTON, 'right-1.5')}
+                              aria-label={`Remove photo ${i + 1}`}
+                              title="Remove"
+                            >
+                              <X className="size-4" aria-hidden />
+                            </button>
                           </li>
                         ))}
+                        {Array.from({ length: upload.uploading }, (_, i) => (
+                          <li
+                            key={`uploading-${i}`}
+                            className="grid aspect-[4/3] place-items-center rounded-xl bg-navy-50 text-navy-400"
+                            role="status"
+                            aria-label="Uploading photo"
+                          >
+                            <Spinner />
+                          </li>
+                        ))}
+                        {values.photos.length + upload.uploading < MAX_PHOTOS && (
+                          <li>
+                            <button
+                              type="button"
+                              onClick={upload.pick}
+                              aria-describedby="photos-help"
+                              className="flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy-200 text-sm font-semibold text-navy-500 transition-colors hover:border-coral-300 hover:bg-coral-50 hover:text-coral-700"
+                            >
+                              <ImagePlus className="size-5" aria-hidden /> Add photos
+                            </button>
+                          </li>
+                        )}
                       </ul>
-                    )}
+                      <input {...upload.inputProps} />
+                      <p
+                        id="photos-help"
+                        className={cn('mt-2 text-sm', photoMessage ? 'text-coral-700' : 'text-navy-400')}
+                        role={photoMessage ? 'alert' : undefined}
+                      >
+                        {photoMessage || `Up to ${MAX_PHOTOS} photos (JPG, PNG or WebP, ${MAX_PHOTO_MB} MB each). The first one is the cover.`}
+                      </p>
+                    </div>
                   </Section>
                 </>
               ) : (
@@ -441,7 +496,7 @@ function ListingEditor({ initial, isEdit, listingId }) {
               <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => navigate(-1)}>
                 Cancel
               </Button>
-              <Button type="submit" className="flex-1 sm:flex-none" disabled={saving || !values.listingType}>
+              <Button type="submit" className="flex-1 sm:flex-none" disabled={saving || !values.listingType || upload.uploading > 0}>
                 {saving ? (
                   <>
                     <Spinner /> Saving…

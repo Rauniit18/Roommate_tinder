@@ -42,6 +42,13 @@ export const env = {
     .filter(Boolean),
   // Built React app that Express serves in production (`npm run build` in frontend/).
   clientDist: process.env.CLIENT_DIST_DIR || fileURLToPath(new URL('../../frontend/dist', import.meta.url)),
+  // Cloudinary stores profile and room photos. Without these the app still runs,
+  // but photo uploads answer 503 ("not set up").
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? '',
+    apiKey: process.env.CLOUDINARY_API_KEY?.trim() ?? '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() ?? '',
+  },
 };
 
 export const isProduction = production;

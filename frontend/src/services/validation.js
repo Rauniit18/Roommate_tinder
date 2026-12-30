@@ -42,9 +42,19 @@ export function validateProfile(p) {
   if (!p.city.trim() || p.city.trim().length < 2) errors.city = 'Please enter your city.';
   if (p.phone.trim() && !/^\+?[0-9][0-9\s-]{8,18}$/.test(p.phone.trim())) errors.phone = 'Enter a valid phone number.';
   if (p.bio.length > 500) errors.bio = 'Keep your bio under 500 characters.';
-  if (p.profilePhoto.trim() && !/^https:\/\/\S+$/i.test(p.profilePhoto.trim()))
-    errors.profilePhoto = 'Use an https:// image link.';
   return errors;
+}
+
+// ───────────────────────── Photos ─────────────────────────
+
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_PHOTO_MB = 5;
+
+/** A picked photo file → an error message, or null if it can be uploaded. */
+export function photoFileError(file) {
+  if (!PHOTO_TYPES.includes(file.type)) return `“${file.name}” isn’t a JPG, PNG or WebP photo.`;
+  if (file.size > MAX_PHOTO_MB * 1024 * 1024) return `“${file.name}” is bigger than ${MAX_PHOTO_MB} MB.`;
+  return null;
 }
 
 // ───────────────────────── Listings ─────────────────────────
@@ -56,9 +66,6 @@ const MAX_AMOUNT = 1_000_000;
 /** "Baner, Aundh" or one per line → ['Baner', 'Aundh'] */
 export const splitList = (text) =>
   [...new Set(text.split(/[,\n]/).map((s) => s.trim()).filter(Boolean))];
-
-/** Whitespace- or newline-separated links → array */
-export const splitLinks = (text) => text.split(/\s+/).map((s) => s.trim()).filter(Boolean);
 
 function amountError(value, label, required) {
   if (String(value).trim() === '') return required ? `Enter the ${label.toLowerCase()}.` : null;
@@ -97,9 +104,7 @@ export function validateListing(v) {
     if (!errors.rentPerPerson && !errors.totalRent && v.totalRent !== '' && Number(v.totalRent) < Number(v.rentPerPerson)) {
       errors.totalRent = 'Total rent can’t be less than rent per person.';
     }
-    const links = splitLinks(v.photos);
-    if (links.length > 10) errors.propertyPhotos = 'Add at most 10 photo links.';
-    else if (links.some((l) => !/^https:\/\/\S+$/i.test(l) || l.length > 500)) errors.propertyPhotos = 'Each photo link must start with https://';
+    if (v.photos.length > 10) errors.propertyPhotos = 'Add at most 10 photos.';
   } else {
     if (!v.accommodationType) errors.accommodationType = 'Pick what you’re looking for.';
     add('budgetMax', amountError(v.budgetMax, 'Maximum budget', true));

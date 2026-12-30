@@ -1,7 +1,7 @@
 # Render Blueprint (https://render.com/docs/blueprint-spec).
 # One web service: Express serves the API, Socket.IO and the built React app from one origin.
-# No secret values live in this file: Render asks you for MONGODB_URI when you create the
-# Blueprint, and generates JWT_SECRET itself.
+# No secret values live in this file: Render asks you for MONGODB_URI and the three Cloudinary
+# values when you create the Blueprint, and generates JWT_SECRET itself.
 services:
   - type: web
     name: roommatch
@@ -25,5 +25,12 @@ services:
         value: 7d
       - key: COOKIE_SAMESITE
         value: lax
+      # Photo uploads (Cloudinary dashboard → API Keys). Without them uploads are turned off.
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false # secret
       # CLIENT_URL is not needed: the app always allows its own Render URL (RENDER_EXTERNAL_URL,
       # set by Render). Add it only for a custom domain, e.g. https://roommatch.example.com

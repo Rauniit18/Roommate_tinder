@@ -3,6 +3,7 @@ import Listing from '../models/Listing.js';
 import Match from '../models/Match.js';
 import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
+import { assertOwnPhotos, deleteRemovedPhotos } from '../utils/cloudinary.js';
 import { compatibilityScore } from '../utils/compatibility.js';
 import { listingQuerySchema, objectIdSchema } from '../utils/validators.js';
 
@@ -173,6 +174,7 @@ export async function createListing(req, res) {
   if (count >= MAX_LISTINGS_PER_USER) {
     throw new ApiError(409, `You can have up to ${MAX_LISTINGS_PER_USER} listings. Delete an old one to post a new one.`);
   }
+  assertOwnPhotos(req.body.propertyPhotos ?? [], { userId: req.user._id, field: 'propertyPhotos' });
 
   const listing = await Listing.create({ ...toListingFields(req.body), userId: req.user._id });
   res.status(201).json({ success: true, listing: listing.toPublicJSON(req.user, { showAddress: true }) });
@@ -186,9 +188,13 @@ export async function updateListing(req, res) {
       listingType: 'You can’t change the type of an existing listing. Create a new one instead.',
     });
   }
+  // New photos must be the owner's uploads; photos already on the listing may stay.
+  const previousPhotos = [...listing.propertyPhotos];
+  assertOwnPhotos(req.body.propertyPhotos ?? [], { userId: req.user._id, current: previousPhotos, field: 'propertyPhotos' });
 
   listing.set(toListingFields(req.body));
   await listing.save();
+  deleteRemovedPhotos(previousPhotos, listing.propertyPhotos, req.user._id);
   res.json({ success: true, listing: listing.toPublicJSON(req.user, { showAddress: true }) });
 }
 
@@ -204,5 +210,6 @@ export async function setListingStatus(req, res) {
 export async function deleteListing(req, res) {
   const listing = await findOwnListing(req);
   await listing.deleteOne();
+  deleteRemovedPhotos([...listing.propertyPhotos], [], req.user._id);
   res.json({ success: true });
 }
